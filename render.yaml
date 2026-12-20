@@ -1,0 +1,15 @@
+# Render Blueprint — ফ্রি ওয়েব সার্ভিস
+# কুইজের তথ্য লিংকের ভেতরেই থাকে, তাই সার্ভার ঘুমিয়ে জাগলেও
+# পুরোনো শেয়ার করা লিংক কখনো ভাঙে না।
+services:
+  - type: web
+    name: bondhu-porikkha
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
