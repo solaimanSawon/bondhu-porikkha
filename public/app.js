@@ -105,7 +105,7 @@ function showHome() {
   input.type = 'text';
   input.id = 'creator-name';
   input.maxLength = 40;
-  input.placeholder = 'যেমন: সোলাইমান';
+  input.placeholder = 'আপনার নাম লিখুন';
   input.value = localStorage.getItem('bondhu-name') || '';
 
   const start = el('button', 'primary-btn', 'পরীক্ষা বানানো শুরু করি →');
