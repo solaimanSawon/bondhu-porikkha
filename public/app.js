@@ -11,7 +11,15 @@ const BENGALI_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', 
 const QUIZ_SIZE = 10;
 
 const bn = (value) => String(value).replace(/\d/g, (d) => BENGALI_DIGITS[Number(d)]);
-const questionById = (id) => QUESTIONS.find((q) => q.id === id);
+// প্রশ্নের রেফারেন্স দুই রকম: ভান্ডারের প্রশ্ন হলে সংখ্যা (id),
+// নিজের বানানো প্রশ্ন বা নিজের যোগ করা বিকল্প থাকলে { t: প্রশ্ন, o: [বিকল্প...] }
+const resolveQuestion = (ref) => {
+  if (typeof ref === 'number') return QUESTIONS.find((q) => q.id === ref) || null;
+  if (ref && typeof ref.t === 'string' && Array.isArray(ref.o)) {
+    return { text: ref.t, options: ref.o };
+  }
+  return null;
+};
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -146,10 +154,12 @@ function showPickQuestions(name) {
   const selected = new Set(
     [...QUESTIONS].sort(() => Math.random() - 0.5).slice(0, QUIZ_SIZE).map((q) => q.id)
   );
+  const customQuestions = []; // { key, t, o }
+  let customSeq = 0;
 
   app.append(
     el('h2', '', 'কোন ১০টা প্রশ্ন থাকবে?'),
-    el('p', 'subtitle', 'আমরা ১০টা বেছে দিয়েছি। চাইলে বদলে নাও — মোট ঠিক ১০টাই রাখতে হবে।')
+    el('p', 'subtitle', 'আমরা ১০টা বেছে দিয়েছি। চাইলে বদলে নাও, নিজের প্রশ্নও যোগ করতে পারো — মোট ঠিক ১০টাই রাখতে হবে।')
   );
   const count = el('p', 'pick-count');
   const list = el('div', 'pick-list');
@@ -162,34 +172,83 @@ function showPickQuestions(name) {
     next.disabled = selected.size !== QUIZ_SIZE;
   };
 
-  for (const question of QUESTIONS) {
-    const item = el('button', 'pick-item' + (selected.has(question.id) ? ' selected' : ''));
-    item.type = 'button';
-    const tick = el('span', 'tick', selected.has(question.id) ? '✓' : '');
-    item.append(tick, el('span', '', question.text));
-    item.addEventListener('click', () => {
-      if (selected.has(question.id)) {
-        selected.delete(question.id);
-        item.classList.remove('selected');
-        tick.textContent = '';
-      } else if (selected.size < QUIZ_SIZE) {
-        selected.add(question.id);
-        item.classList.add('selected');
-        tick.textContent = '✓';
-      } else {
-        toast('আগে একটা বাদ দাও, মোট ১০টাই রাখা যাবে');
-      }
-      sync();
-    });
-    list.appendChild(item);
+  const renderList = () => {
+    list.innerHTML = '';
+    const entries = [
+      ...customQuestions.map((q) => ({ key: q.key, text: q.t, custom: true })),
+      ...QUESTIONS.map((q) => ({ key: q.id, text: q.text, custom: false })),
+    ];
+    for (const entry of entries) {
+      const item = el('button', 'pick-item' + (selected.has(entry.key) ? ' selected' : ''));
+      item.type = 'button';
+      const tick = el('span', 'tick', selected.has(entry.key) ? '✓' : '');
+      const label = el('span', '', entry.text);
+      if (entry.custom) label.append(' ', el('span', 'custom-tag', '(নিজের প্রশ্ন)'));
+      item.append(tick, label);
+      item.addEventListener('click', () => {
+        if (selected.has(entry.key)) selected.delete(entry.key);
+        else if (selected.size < QUIZ_SIZE) selected.add(entry.key);
+        else toast('আগে একটা বাদ দাও, মোট ১০টাই রাখা যাবে');
+        renderList();
+        sync();
+      });
+      list.appendChild(item);
+    }
+  };
+
+  // নিজের প্রশ্ন যোগ করার ঘর
+  const customBox = el('div', 'custom-box');
+  customBox.appendChild(el('h3', '', '✍️ নিজের প্রশ্ন যোগ করো'));
+  const qInput = document.createElement('input');
+  qInput.type = 'text';
+  qInput.maxLength = 120;
+  qInput.placeholder = 'তোমার প্রশ্ন লেখো, যেমন: আমার প্রিয় খেলা কোনটা?';
+  customBox.appendChild(qInput);
+  const optionInputs = [];
+  for (let i = 0; i < 4; i += 1) {
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.maxLength = 60;
+    input.placeholder = `বিকল্প ${bn(i + 1)}${i < 2 ? ' (অবশ্যই)' : ' (ইচ্ছে হলে)'}`;
+    optionInputs.push(input);
+    customBox.appendChild(input);
   }
+  const addCustom = el('button', 'ghost-btn', 'প্রশ্নটা যোগ করি');
+  addCustom.type = 'button';
+  addCustom.addEventListener('click', () => {
+    const text = qInput.value.trim();
+    const options = optionInputs.map((input) => input.value.trim()).filter(Boolean);
+    if (!text) return toast('আগে প্রশ্নটা লেখো');
+    if (options.length < 2) return toast('কমপক্ষে ২টা বিকল্প দাও');
+    if (new Set(options).size !== options.length) return toast('বিকল্পগুলো আলাদা আলাদা দাও');
+    customSeq += 1;
+    const key = `custom-${customSeq}`;
+    customQuestions.unshift({ key, t: text, o: options });
+    if (selected.size >= QUIZ_SIZE) {
+      // জায়গা করতে শেষের একটা ভান্ডারের প্রশ্ন বাদ দাও
+      const removable = [...selected].reverse().find((k) => typeof k === 'number');
+      if (removable !== undefined) selected.delete(removable);
+    }
+    selected.add(key);
+    qInput.value = '';
+    optionInputs.forEach((input) => { input.value = ''; });
+    renderList();
+    sync();
+    toast('নিজের প্রশ্ন যোগ হয়েছে!');
+    list.scrollTop = 0;
+  });
+  customBox.appendChild(addCustom);
 
   next.addEventListener('click', () => {
-    const ids = QUESTIONS.filter((q) => selected.has(q.id)).map((q) => q.id);
+    const refs = [
+      ...customQuestions.filter((q) => selected.has(q.key)).map((q) => ({ t: q.t, o: [...q.o] })),
+      ...QUESTIONS.filter((q) => selected.has(q.id)).map((q) => q.id),
+    ];
     showAnswerQuestions({
       title: (index) => `প্রশ্ন ${bn(index + 1)} / ${bn(QUIZ_SIZE)} — তোমার নিজের উত্তর`,
-      questionIds: ids,
-      onDone: (answers) => showShareLink(name, ids, answers),
+      refs,
+      allowAddOption: true,
+      onDone: (answers) => showShareLink(name, refs, answers),
     });
   });
 
@@ -197,26 +256,27 @@ function showPickQuestions(name) {
   back.type = 'button';
   back.addEventListener('click', showHome);
 
-  app.append(count, list, next, back);
+  app.append(count, list, customBox, next, back);
+  renderList();
   sync();
 }
 
 // ---------------------------------------------------------------------------
 // একটা একটা করে প্রশ্নের উত্তর (বানানো ব্যক্তি ও বন্ধু দুজনের জন্যই)
 // ---------------------------------------------------------------------------
-function showAnswerQuestions({ title, questionIds, onDone, revealAnswers }) {
+function showAnswerQuestions({ title, refs, onDone, revealAnswers, allowAddOption }) {
   const answers = [];
   let index = 0;
 
   const render = () => {
     app.innerHTML = '';
-    const question = questionById(questionIds[index]);
+    const question = resolveQuestion(refs[index]);
 
     const progressWrap = el('div', 'progress-wrap');
     progressWrap.appendChild(el('p', 'progress-text', title(index)));
     const bar = el('div', 'progress-bar');
     const fill = el('div', 'progress-fill');
-    fill.style.width = `${(index / questionIds.length) * 100}%`;
+    fill.style.width = `${(index / refs.length) * 100}%`;
     bar.appendChild(fill);
     progressWrap.appendChild(bar);
 
@@ -245,11 +305,32 @@ function showAnswerQuestions({ title, questionIds, onDone, revealAnswers }) {
       options.appendChild(button);
     });
     app.appendChild(options);
+
+    if (allowAddOption) {
+      const row = el('div', 'add-option-row');
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 60;
+      input.placeholder = 'আমার উত্তর এগুলোর মধ্যে নেই, নিজে লিখি...';
+      const add = el('button', 'copy-btn', 'যোগ করে উত্তর দিই');
+      add.type = 'button';
+      add.addEventListener('click', () => {
+        const value = input.value.trim();
+        if (!value) return toast('আগে তোমার উত্তরটা লেখো');
+        if (question.options.includes(value)) return toast('এই বিকল্পটা আগেই আছে, ওটাই বেছে নাও');
+        // নিজের বিকল্পসহ প্রশ্নটা লিংকের ভেতরে যাবে
+        refs[index] = { t: question.text, o: [...question.options, value] };
+        answers[index] = question.options.length;
+        advance();
+      });
+      row.append(input, add);
+      app.appendChild(row);
+    }
   };
 
   const advance = () => {
     index += 1;
-    if (index < questionIds.length) render();
+    if (index < refs.length) render();
     else onDone(answers);
   };
 
@@ -259,11 +340,11 @@ function showAnswerQuestions({ title, questionIds, onDone, revealAnswers }) {
 // ---------------------------------------------------------------------------
 // লিংক তৈরি ও শেয়ার
 // ---------------------------------------------------------------------------
-function showShareLink(name, questionIds, answers) {
+function showShareLink(name, refs, answers) {
   const payload = {
     v: 1,
     n: name,
-    q: questionIds,
+    q: refs,
     a: answers,
     id: Math.random().toString(36).slice(2, 10),
   };
@@ -327,7 +408,7 @@ function showFriendStart(payload) {
     localStorage.setItem('bondhu-name', friendName);
     showAnswerQuestions({
       title: (index) => `প্রশ্ন ${bn(index + 1)} / ${bn(payload.q.length)}`,
-      questionIds: payload.q,
+      refs: payload.q,
       revealAnswers: payload.a,
       onDone: (answers) => showResult(payload, friendName, answers),
     });
@@ -411,7 +492,7 @@ function showResult(payload, friendName, answers) {
   const review = el('div', 'review');
   review.appendChild(el('h2', '', 'কোনটা ঠিক, কোনটা ভুল'));
   payload.q.forEach((questionId, i) => {
-    const question = questionById(questionId);
+    const question = resolveQuestion(questionId);
     const correct = answers[i] === payload.a[i];
     const item = el('div', 'review-item');
     item.appendChild(el('div', 'q', `${bn(i + 1)}. ${question.text}`));
@@ -586,7 +667,10 @@ function route() {
       Array.isArray(payload.q) &&
       Array.isArray(payload.a) &&
       payload.q.length === payload.a.length &&
-      payload.q.every((id) => questionById(id));
+      payload.q.every((ref, i) => {
+        const q = resolveQuestion(ref);
+        return q && q.options.length >= 2 && payload.a[i] >= 0 && payload.a[i] < q.options.length;
+      });
     if (valid) showFriendStart(payload);
     else showBroken();
     return;

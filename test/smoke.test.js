@@ -52,6 +52,19 @@ async function main() {
   );
   check('scoring works (expect 6)', score === 6);
 
+  const customQuiz = {
+    v: 1,
+    n: 'সোলাইমান',
+    q: [{ t: 'আমার প্রিয় খেলা কোনটা?', o: ['ক্রিকেট', 'ফুটবল', 'ক্যারাম'] }, 5],
+    a: [2, 4],
+    id: 'custom01',
+  };
+  const customDecoded = decodePayload(encodePayload(customQuiz));
+  check(
+    'custom question link round-trips',
+    customDecoded.q[0].t === 'আমার প্রিয় খেলা কোনটা?' && customDecoded.a[1] === 4
+  );
+
   const result = { v: 1, n: 'মাহফুজ', c: 'সোলাইমান', s: score, t: 10, id: quiz.id, at: 1 };
   check(
     'result link round-trips',

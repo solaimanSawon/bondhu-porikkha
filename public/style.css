@@ -177,6 +177,22 @@ input[type='text']:focus { border-color: var(--coral); }
 }
 .pick-item.selected { border-color: var(--teal); }
 .pick-item.selected .tick { background: var(--teal); border-color: var(--teal); }
+.pick-item .custom-tag { color: var(--coral); font-weight: 700; font-size: 0.82rem; }
+
+.custom-box {
+  border: 2px dashed var(--border);
+  border-radius: 16px;
+  padding: 14px;
+  margin-top: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.custom-box h3 { margin: 0; font-size: 1.02rem; }
+.custom-box input[type='text'] { margin: 0; }
+.add-option-row { display: flex; gap: 8px; margin-top: 14px; }
+.add-option-row input[type='text'] { flex: 1; margin: 0; }
+.add-option-row .copy-btn { flex-shrink: 0; }
 
 /* প্রশ্নের উত্তর */
 .progress-wrap { margin-bottom: 18px; }
