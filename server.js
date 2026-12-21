@@ -29,10 +29,18 @@ function escapeHtml(text) {
 }
 
 function renderPage({ title, description, url }) {
+  // index.html carries real default title/OG tags so Vercel's static
+  // serving of public/index.html at "/" is already correct; here we
+  // swap them for the personalized values on /q/:code and /r/:code.
+  const t = escapeHtml(title);
+  const d = escapeHtml(description);
+  const u = escapeHtml(url);
   return indexHtml
-    .replaceAll('__OG_TITLE__', escapeHtml(title))
-    .replaceAll('__OG_DESCRIPTION__', escapeHtml(description))
-    .replaceAll('__OG_URL__', escapeHtml(url));
+    .replace(/<title>[^<]*<\/title>/, `<title>${t}</title>`)
+    .replace(/(<meta name="description" content=")[^"]*(" \/>)/, `$1${d}$2`)
+    .replace(/(<meta property="og:title" content=")[^"]*(" \/>)/, `$1${t}$2`)
+    .replace(/(<meta property="og:description" content=")[^"]*(" \/>)/, `$1${d}$2`)
+    .replace(/(<meta property="og:url" content=")[^"]*(" \/>)/, `$1${u}$2`);
 }
 
 const app = express();

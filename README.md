@@ -1,6 +1,8 @@
 # বন্ধু পরীক্ষা
 
-**Live Demo:** https://bondhu-porikkha.onrender.com
+**Live Demo:** https://bondhu-porikkha.vercel.app
+
+**Mirror (Render):** https://bondhu-porikkha.onrender.com
 
 বন্ধুরা তোমাকে কতটা চেনে? নিজের সম্পর্কে ১০টা প্রশ্নের উত্তর দিয়ে লিংক বানাও,
 বন্ধুদের পাঠাও। তারা উত্তর দিয়ে স্কোর পাবে, ফলাফলের লিংক ফেরত পাঠালে
