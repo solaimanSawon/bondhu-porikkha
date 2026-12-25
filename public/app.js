@@ -11,6 +11,22 @@ const BENGALI_DIGITS = ['০', '১', '২', '৩', '৪', '৫', '৬', '৭', 
 const QUIZ_SIZE = 10;
 
 const bn = (value) => String(value).replace(/\d/g, (d) => BENGALI_DIGITS[Number(d)]);
+
+// Umami ট্র্যাকিং: শুধু ঘটনার নাম যায়, নাম/উত্তর/স্কোর কখনো নয়।
+// লাইভ ডোমেইন ছাড়া (লোকাল/আয়না সাইটে) কিছুই পাঠানো হয় না।
+function trackEvent(name) {
+  try {
+    if (
+      location.hostname === 'bondhu-porikkha.vercel.app' &&
+      window.umami &&
+      typeof window.umami.track === 'function'
+    ) {
+      window.umami.track(name);
+    }
+  } catch {
+    /* ট্র্যাকিং ব্যর্থ হলেও সাইট চলবে */
+  }
+}
 // প্রশ্নের রেফারেন্স দুই রকম: ভান্ডারের প্রশ্ন হলে সংখ্যা (id),
 // নিজের বানানো প্রশ্ন বা নিজের যোগ করা বিকল্প থাকলে { t: প্রশ্ন, o: [বিকল্প...] }
 const resolveQuestion = (ref) => {
@@ -44,6 +60,7 @@ function toast(message) {
 async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text);
+    trackEvent('link_copied');
     toast('লিংক কপি হয়েছে!');
   } catch {
     toast('কপি হয়নি, লিংকটা ধরে কপি করুন');
@@ -64,10 +81,12 @@ function shareRow(url, text) {
   wa.href = links.whatsapp;
   wa.target = '_blank';
   wa.rel = 'noopener';
+  wa.addEventListener('click', () => trackEvent('share_whatsapp'));
   const fb = el('a', 'share-btn facebook', 'ফেসবুকে শেয়ার');
   fb.href = links.facebook;
   fb.target = '_blank';
   fb.rel = 'noopener';
+  fb.addEventListener('click', () => trackEvent('share_facebook'));
   row.append(wa, fb);
   return row;
 }
@@ -121,6 +140,7 @@ function showHome() {
   start.addEventListener('click', () => {
     const name = input.value.trim().slice(0, 40);
     localStorage.setItem('bondhu-name', name);
+    trackEvent('create_started');
     showPickQuestions(name);
   });
 
@@ -350,6 +370,7 @@ function showShareLink(name, refs, answers) {
   };
   const url = `${location.origin}/q/${encodePayload(payload)}`;
   localStorage.setItem('bondhu-my-quiz', url);
+  trackEvent('quiz_created');
 
   app.innerHTML = '';
   app.append(
@@ -406,6 +427,7 @@ function showFriendStart(payload) {
   start.addEventListener('click', () => {
     const friendName = input.value.trim().slice(0, 40);
     localStorage.setItem('bondhu-name', friendName);
+    trackEvent('quiz_started');
     showAnswerQuestions({
       title: (index) => `প্রশ্ন ${bn(index + 1)} / ${bn(payload.q.length)}`,
       refs: payload.q,
@@ -434,6 +456,7 @@ function verdictFor(score, total) {
 }
 
 function showResult(payload, friendName, answers) {
+  trackEvent('quiz_completed');
   const score = answers.reduce(
     (sum, answer, i) => sum + (answer === payload.a[i] ? 1 : 0),
     0
@@ -514,6 +537,7 @@ function showResult(payload, friendName, answers) {
 
 // স্কোরের ছবি (ফেসবুকে শেয়ারের জন্য)
 function downloadScoreCard(creator, friendName, score, total) {
+  trackEvent('score_card_downloaded');
   const canvas = document.createElement('canvas');
   canvas.width = 1080;
   canvas.height = 1080;

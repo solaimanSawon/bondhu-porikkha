@@ -30,6 +30,34 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/style.css" />
+  <script>
+    // Umami-তে পাঠানোর আগে কুইজ/ফলাফলের লিংকের কোড আর নামসহ শিরোনাম ছেঁটে ফেলা হয়,
+    // যাতে কারো নাম, উত্তর বা স্কোর ট্র্যাকিংয়ে না যায় — শুধু সংখ্যা গোনা হয়।
+    window.scrubAnalytics = function (type, payload) {
+      try {
+        if (!payload) return payload;
+        var clean = function (v) {
+          if (typeof v !== 'string' || !v) return v;
+          try {
+            var u = new URL(v, location.origin);
+            u.pathname = u.pathname.replace(/^\/(q|r)\/.+$/, '/$1');
+            u.search = '';
+            u.hash = '';
+            return u.pathname;
+          } catch (e) {
+            return v.replace(/\/(q|r)\/[^/?#\s]+/g, '/$1').split(/[?#]/)[0];
+          }
+        };
+        if (payload.url) payload.url = clean(payload.url);
+        if (payload.referrer && payload.referrer.indexOf(location.hostname) !== -1) {
+          payload.referrer = clean(payload.referrer);
+        }
+        if (payload.title) payload.title = 'বন্ধু পরীক্ষা';
+      } catch (e) {}
+      return payload;
+    };
+  </script>
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="690536d3-335d-4c38-b7ed-02918b0ebfa5" data-domains="bondhu-porikkha.vercel.app" data-exclude-search="true" data-exclude-hash="true" data-before-send="scrubAnalytics"></script>
 </head>
 <body>
   <main class="shell">
